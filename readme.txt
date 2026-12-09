@@ -5,7 +5,7 @@ Tags: github, markdown, sync, content, deployment
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.2.1
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,7 +21,7 @@ It is built for people who like writing in Markdown, want their content under ve
 
 * You add a repository owner, name, branch, and an optional sub-folder.
 * You provide a fine-grained personal access token with read-only access to that repo.
-* Each Markdown file is read, its YAML front matter maps to the post title, slug, status, type, date, categories, and tags, and the body is converted to HTML.
+* Each Markdown file is read, its YAML front matter maps to the post title, slug, status, type, date, categories, tags, and featured image, and the body is converted to HTML.
 * The plugin tracks each file by its Git blob checksum, so unchanged files are skipped and only real changes trigger an update.
 
 **One-directional by design**
@@ -39,6 +39,7 @@ type: post
 categories: [Guides]
 tags: [setup, intro]
 date: 2026-08-14
+featured_image: images/getting-started.png
 ---
 
 # Getting Started
@@ -46,9 +47,20 @@ date: 2026-08-14
 Your **Markdown** body goes here.
 `
 
+**Featured images**
+
+Add `featured_image` to the front matter to set the post's featured image. It can be:
+
+* A full `http://` or `https://` URL. The image is downloaded into your media library.
+* A path to an image in the repository, relative to the Markdown file's folder. `../` works, and a path starting with `/` is read from the repository root, for example `/assets/cover.jpg`.
+
+Repository images must be 1 MB or smaller, because that is the most GitHub returns through its Contents API. Only image files are accepted. The image is downloaded again only when its source or its Git checksum changes. If an image can't be fetched, the reason is written to the activity log and the post still syncs without it. Files without `featured_image` keep whatever featured image they already have.
+
 == External services ==
 
-This plugin connects to the GitHub REST API (https://api.github.com) to read files from the repository you configure. It sends requests only after you enter a repository and an access token and only to fetch the repository details, its file tree, and the contents of Markdown files in it. No request is made until you save a configuration, and nothing is sent anywhere else.
+This plugin connects to the GitHub REST API (https://api.github.com) to read files from the repository you configure. It sends requests only after you enter a repository and an access token and only to fetch the repository details, its file tree, the contents of Markdown files in it, and any images those files name as `featured_image`. No request is made until you save a configuration, and nothing is sent anywhere else.
+
+If a file's `featured_image` is a full URL instead of a repository path, WordPress downloads that image from the address you wrote. The plugin sends nothing to that host beyond the normal download request.
 
 * GitHub Terms of Service: https://docs.github.com/site-policy/github-terms/github-terms-of-service
 * GitHub Privacy Statement: https://docs.github.com/site-policy/privacy-policies/github-privacy-statement
@@ -93,6 +105,11 @@ Source code and issues live on GitHub at https://github.com/gunjanjaswal/RepoBri
 
 == Changelog ==
 
+= 0.3.0 =
+* New: `featured_image` front matter key. Give it a full URL or a path to an image in your repository (relative to the Markdown file, or from the repo root with a leading `/`) and the synced post gets that featured image.
+* Images are only downloaded again when the source or its Git checksum changes. Repository images can be up to 1 MB, and only image files are accepted.
+* If an image can't be fetched, the reason goes to the activity log and the post still syncs. Files without the key sync exactly as before.
+
 = 0.2.1 =
 * Tested and confirmed compatible with WordPress 7.1.4.
 
@@ -109,6 +126,9 @@ Source code and issues live on GitHub at https://github.com/gunjanjaswal/RepoBri
 * First release: one-directional pull from GitHub, Markdown with YAML front matter, manual and scheduled sync, per-file change detection, connection test, and an activity log.
 
 == Upgrade Notice ==
+
+= 0.3.0 =
+Adds a `featured_image` front matter key that sets the post's featured image from a URL or an image in your repository. Files without it sync as before.
 
 = 0.2.0 =
 Adds a GitHub push webhook so every push syncs instantly, verified with an HMAC-SHA256 signature. Scheduled and manual sync are unchanged.

@@ -25,7 +25,7 @@ class RepoBridgeForge_Content_Parser {
 	/**
 	 * @param string $raw       File contents.
 	 * @param string $file_path Repo path, used for slug/title fallback.
-	 * @return array {post: array, terms: array<string,string[]>}
+	 * @return array {post: array, terms: array<string,string[]>, featured_image: string}
 	 */
 	public function parse( $raw, $file_path ) {
 		$raw   = preg_replace( '/\r\n|\r/', "\n", (string) $raw );
@@ -74,9 +74,16 @@ class RepoBridgeForge_Content_Parser {
 			'post_tag' => $this->to_name_list( isset( $front['tags'] ) ? $front['tags'] : array() ),
 		);
 
+		// URL or repo path; the sync engine resolves and downloads it.
+		$featured_image = isset( $front['featured_image'] ) ? $front['featured_image'] : '';
+		if ( is_array( $featured_image ) ) {
+			$featured_image = (string) reset( $featured_image );
+		}
+
 		return array(
-			'post'  => $post,
-			'terms' => array_filter( $terms ),
+			'post'           => $post,
+			'terms'          => array_filter( $terms ),
+			'featured_image' => trim( (string) $featured_image ),
 		);
 	}
 

@@ -15,6 +15,11 @@ class RepoBridgeForge_Sync_Engine {
 	const META_PATH      = '_repobridgeforge_repo_path';
 	const META_SHA       = '_repobridgeforge_blob_sha';
 	const META_SYNCED    = '_repobridgeforge_synced_at';
+	const META_IMAGE_SRC = '_repobridgeforge_image_source';
+	const META_IMAGE_SHA = '_repobridgeforge_image_sha';
+
+	/** Contents API only returns base64 content for files up to 1 MB. */
+	const MAX_IMAGE_BYTES = 1048576;
 
 	/** @var RepoBridgeForge_Settings */
 	private $settings;
@@ -70,7 +75,13 @@ class RepoBridgeForge_Sync_Engine {
 			'errors'  => 0,
 			'removed' => 0,
 		);
-		$seen = array();
+		$seen  = array();
+		$blobs = array(); // Every file in the repo by path, for featured_image lookups.
+		foreach ( $tree['tree'] as $node ) {
+			if ( ! empty( $node['type'] ) && 'blob' === $node['type'] && ! empty( $node['path'] ) ) {
+				$blobs[ $node['path'] ] = $node;
+			}
+		}
 
 		foreach ( $tree['tree'] as $node ) {
 			if ( empty( $node['type'] ) || 'blob' !== $node['type'] || empty( $node['path'] ) ) {
@@ -126,6 +137,13 @@ class RepoBridgeForge_Sync_Engine {
 				}
 			}
 
+			if ( '' !== $parsed['featured_image'] ) {
+				$image = $this->sync_featured_image( $post_id, $parsed['featured_image'], $path, $blobs, $client, $config['branch'] );
+				if ( is_wp_error( $image ) ) {
+					$this->logger->log( 'warning', $path . ': ' . $image->get_error_message() );
+				}
+			}
+
 			if ( $existing ) {
 				++$counts['updated'];
 			} else {
@@ -151,6 +169,168 @@ class RepoBridgeForge_Sync_Engine {
 		update_option( 'repobridgeforge_last_sync', current_time( 'mysql' ), false );
 
 		return $counts;
+	}
+
+	/**
+	 * Set the post's featured image from a front matter `featured_image` value.
+	 *
+	 * An absolute http(s) URL is sideloaded. Anything else is a repo path,
+	 * relative to the Markdown file's folder, or to the repo root when it
+	 * starts with "/". The source and its blob SHA (or the URL) are stored so
+	 * an unchanged image is not downloaded again.
+	 *
+	 * @param int                           $post_id
+	 * @param string                        $value   Raw front matter value.
+	 * @param string                        $md_path Repo path of the Markdown file.
+	 * @param array                         $blobs   Tree blobs keyed by path.
+	 * @param RepoBridgeForge_GitHub_Client $client
+	 * @param string                        $branch
+	 * @return int|WP_Error Attachment ID, or WP_Error when the image was skipped.
+	 */
+	private function sync_featured_image( $post_id, $value, $md_path, $blobs, $client, $branch ) {
+		$is_url = (bool) preg_match( '#^https?://#i', $value );
+
+		if ( $is_url ) {
+			$source  = esc_url_raw( $value );
+			$version = $source;
+		} else {
+			if ( preg_match( '#^[a-z][a-z0-9+.\-]*:#i', $value ) ) {
+				return new WP_Error( 'repobridgeforge_image_scheme', sprintf( /* translators: featured_image value. */ __( 'featured_image "%s" is not an http(s) URL or a repository path.', 'repobridgeforge' ), $value ) );
+			}
+			$source = $this->resolve_repo_path( $value, $md_path );
+			if ( '' === $source ) {
+				return new WP_Error( 'repobridgeforge_image_path', sprintf( /* translators: featured_image value. */ __( 'featured_image "%s" is not a valid repository path.', 'repobridgeforge' ), $value ) );
+			}
+			if ( ! isset( $blobs[ $source ] ) ) {
+				return new WP_Error( 'repobridgeforge_image_missing', sprintf( /* translators: repo file path. */ __( 'featured_image %s was not found in the repository.', 'repobridgeforge' ), $source ) );
+			}
+			$version = $blobs[ $source ]['sha'];
+		}
+
+		// Same image as last time and the post still has a featured image: nothing to do.
+		$current = (int) get_post_thumbnail_id( $post_id );
+		if ( $current
+			&& get_post_meta( $post_id, self::META_IMAGE_SRC, true ) === $source
+			&& get_post_meta( $post_id, self::META_IMAGE_SHA, true ) === $version ) {
+			return $current;
+		}
+
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+
+		if ( $is_url ) {
+			$attachment_id = media_sideload_image( $source, $post_id, null, 'id' );
+			if ( is_wp_error( $attachment_id ) ) {
+				return $attachment_id;
+			}
+			if ( 0 !== strpos( (string) get_post_mime_type( $attachment_id ), 'image/' ) ) {
+				wp_delete_attachment( $attachment_id, true );
+				return new WP_Error( 'repobridgeforge_image_type', sprintf( /* translators: featured_image value. */ __( 'featured_image %s is not an image.', 'repobridgeforge' ), $source ) );
+			}
+		} else {
+			$attachment_id = $this->import_repo_image( $post_id, $source, $blobs[ $source ], $client, $branch );
+			if ( is_wp_error( $attachment_id ) ) {
+				return $attachment_id;
+			}
+		}
+
+		set_post_thumbnail( $post_id, $attachment_id );
+		update_post_meta( $post_id, self::META_IMAGE_SRC, $source );
+		update_post_meta( $post_id, self::META_IMAGE_SHA, $version );
+
+		return $attachment_id;
+	}
+
+	/**
+	 * Download an image from the repo and add it to the media library.
+	 *
+	 * @param int                           $post_id
+	 * @param string                        $source  Repo path of the image.
+	 * @param array                         $node    Tree entry for the image.
+	 * @param RepoBridgeForge_GitHub_Client $client
+	 * @param string                        $branch
+	 * @return int|WP_Error Attachment ID.
+	 */
+	private function import_repo_image( $post_id, $source, $node, $client, $branch ) {
+		$filename = wp_basename( $source );
+		$filetype = wp_check_filetype( $filename );
+		if ( empty( $filetype['type'] ) || 0 !== strpos( $filetype['type'], 'image/' ) ) {
+			return new WP_Error( 'repobridgeforge_image_type', sprintf( /* translators: repo file path. */ __( 'featured_image %s is not an allowed image type.', 'repobridgeforge' ), $source ) );
+		}
+		if ( isset( $node['size'] ) && (int) $node['size'] > self::MAX_IMAGE_BYTES ) {
+			return new WP_Error( 'repobridgeforge_image_size', sprintf( /* translators: repo file path. */ __( 'featured_image %s is larger than 1 MB, which GitHub will not return through the Contents API.', 'repobridgeforge' ), $source ) );
+		}
+
+		$bytes = $client->get_file_content( $source, $branch );
+		if ( is_wp_error( $bytes ) ) {
+			return $bytes;
+		}
+
+		$upload = wp_upload_bits( $filename, null, $bytes );
+		if ( ! empty( $upload['error'] ) ) {
+			return new WP_Error( 'repobridgeforge_image_upload', $source . ': ' . $upload['error'] );
+		}
+
+		// The extension said image; make sure the bytes agree.
+		$mime = wp_get_image_mime( $upload['file'] );
+		if ( ! $mime ) {
+			wp_delete_file( $upload['file'] );
+			return new WP_Error( 'repobridgeforge_image_type', sprintf( /* translators: repo file path. */ __( 'featured_image %s is not a valid image file.', 'repobridgeforge' ), $source ) );
+		}
+
+		$attachment_id = wp_insert_attachment(
+			array(
+				'post_mime_type' => $mime,
+				'post_title'     => sanitize_text_field( pathinfo( $filename, PATHINFO_FILENAME ) ),
+				'post_content'   => '',
+				'post_status'    => 'inherit',
+			),
+			$upload['file'],
+			$post_id,
+			true
+		);
+		if ( is_wp_error( $attachment_id ) ) {
+			wp_delete_file( $upload['file'] );
+			return $attachment_id;
+		}
+
+		wp_update_attachment_metadata( $attachment_id, wp_generate_attachment_metadata( $attachment_id, $upload['file'] ) );
+
+		return $attachment_id;
+	}
+
+	/**
+	 * Resolve a featured_image path against the Markdown file's folder.
+	 * A leading "/" means the repo root. "." and ".." segments are applied.
+	 *
+	 * @param string $value   Path from front matter.
+	 * @param string $md_path Repo path of the Markdown file.
+	 * @return string Repo path, or '' if it is empty or climbs above the root.
+	 */
+	private function resolve_repo_path( $value, $md_path ) {
+		if ( 0 === strpos( $value, '/' ) ) {
+			$base = '';
+		} else {
+			$base = dirname( $md_path );
+			$base = '.' === $base ? '' : $base;
+		}
+
+		$parts = array();
+		foreach ( explode( '/', $base . '/' . $value ) as $segment ) {
+			if ( '' === $segment || '.' === $segment ) {
+				continue;
+			}
+			if ( '..' === $segment ) {
+				if ( empty( $parts ) ) {
+					return '';
+				}
+				array_pop( $parts );
+				continue;
+			}
+			$parts[] = $segment;
+		}
+		return implode( '/', $parts );
 	}
 
 	/**
