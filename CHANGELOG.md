@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 Nothing yet. Planned work is tracked on the [roadmap](README.md#roadmap).
 
+## [0.3.2] - 2026-12-10
+
+### Fixed
+
+- Moved the "Tested up to" value out of the main plugin file. It now lives only in readme.txt, as WordPress.org requires. No feature changes.
+
 ## [0.3.1] - 2026-12-10
 
 ### Fixed

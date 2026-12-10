@@ -5,7 +5,7 @@ Tags: github, markdown, sync, content, deployment
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.3.1
+Stable tag: 0.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -105,6 +105,9 @@ Source code and issues live on GitHub at https://github.com/gunjanjaswal/RepoBri
 
 == Changelog ==
 
+= 0.3.2 =
+* Moved the "Tested up to" value out of the main plugin file. It now lives only in readme.txt, as WordPress.org requires. No feature changes.
+
 = 0.3.1 =
 * Fix: the Markdown converter no longer gets stuck on files that contain certain control characters, which could stall a sync.
 
@@ -129,6 +132,9 @@ Source code and issues live on GitHub at https://github.com/gunjanjaswal/RepoBri
 * First release: one-directional pull from GitHub, Markdown with YAML front matter, manual and scheduled sync, per-file change detection, connection test, and an activity log.
 
 == Upgrade Notice ==
+
+= 0.3.2 =
+Housekeeping release with no feature changes.
 
 = 0.3.1 =
 Security fix release. Please update.
