@@ -30,6 +30,8 @@ class RepoBridgeForge_Markdown {
 	 */
 	public function text( $markdown ) {
 		$markdown = str_replace( array( "\r\n", "\r" ), "\n", (string) $markdown );
+		// These bytes mark stashed fragments; drop any in the source so they can't be forged.
+		$markdown = str_replace( array( "\x02", "\x03" ), '', $markdown );
 
 		return trim( $this->parse_blocks( explode( "\n", $markdown ) ) );
 	}

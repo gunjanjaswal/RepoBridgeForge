@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 Nothing yet. Planned work is tracked on the [roadmap](README.md#roadmap).
 
+## [0.3.1] - 2026-12-10
+
+### Fixed
+
+- The Markdown converter no longer gets stuck on files that contain certain control characters, which could stall a sync.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

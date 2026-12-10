@@ -5,7 +5,7 @@ Tags: github, markdown, sync, content, deployment
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.3.0
+Stable tag: 0.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -105,6 +105,9 @@ Source code and issues live on GitHub at https://github.com/gunjanjaswal/RepoBri
 
 == Changelog ==
 
+= 0.3.1 =
+* Fix: the Markdown converter no longer gets stuck on files that contain certain control characters, which could stall a sync.
+
 = 0.3.0 =
 * New: `featured_image` front matter key. Give it a full URL or a path to an image in your repository (relative to the Markdown file, or from the repo root with a leading `/`) and the synced post gets that featured image.
 * Images are only downloaded again when the source or its Git checksum changes. Repository images can be up to 1 MB, and only image files are accepted.
@@ -126,6 +129,9 @@ Source code and issues live on GitHub at https://github.com/gunjanjaswal/RepoBri
 * First release: one-directional pull from GitHub, Markdown with YAML front matter, manual and scheduled sync, per-file change detection, connection test, and an activity log.
 
 == Upgrade Notice ==
+
+= 0.3.1 =
+Security fix release. Please update.
 
 = 0.3.0 =
 Adds a `featured_image` front matter key that sets the post's featured image from a URL or an image in your repository. Files without it sync as before.
