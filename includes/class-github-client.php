@@ -63,8 +63,11 @@ class RepoBridgeForge_GitHub_Client {
 		}
 
 		$body = $res['body'];
+		if ( ! isset( $body['tree'] ) || ! is_array( $body['tree'] ) ) {
+			return new WP_Error( 'repobridgeforge_bad_tree', __( 'GitHub returned an unreadable file list.', 'repobridgeforge' ) );
+		}
 		return array(
-			'tree'      => isset( $body['tree'] ) && is_array( $body['tree'] ) ? $body['tree'] : array(),
+			'tree'      => $body['tree'],
 			'truncated' => ! empty( $body['truncated'] ),
 		);
 	}

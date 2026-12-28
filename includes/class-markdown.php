@@ -130,11 +130,11 @@ class RepoBridgeForge_Markdown {
 			// Paragraph.
 			$buf = array();
 			while ( $i < $n && '' !== trim( $lines[ $i ] ) && ! $this->starts_block( $lines[ $i ] ) ) {
-				$buf[] = trim( $lines[ $i ] );
+				$buf[] = ltrim( $lines[ $i ] ); // Trailing spaces mark a hard break.
 				$i++;
 			}
 			if ( $buf ) {
-				$out[] = '<p>' . $this->inline( implode( "\n", $buf ) ) . '</p>';
+				$out[] = '<p>' . $this->inline( rtrim( implode( "\n", $buf ) ) ) . '</p>';
 			}
 		}
 

@@ -116,9 +116,9 @@ class RepoBridgeForge_Sync_Engine {
 
 			if ( $existing ) {
 				$postarr['ID'] = $existing->ID;
-				$post_id       = wp_update_post( $postarr, true );
+				$post_id       = wp_update_post( wp_slash( $postarr ), true );
 			} else {
-				$post_id = wp_insert_post( $postarr, true );
+				$post_id = wp_insert_post( wp_slash( $postarr ), true );
 			}
 
 			if ( is_wp_error( $post_id ) ) {
@@ -151,7 +151,10 @@ class RepoBridgeForge_Sync_Engine {
 			}
 		}
 
-		$counts['removed'] = $this->handle_removed( $seen, $config['delete_behavior'] );
+		// A truncated tree can't tell a deleted file from one GitHub left out.
+		if ( ! $tree['truncated'] ) {
+			$counts['removed'] = $this->handle_removed( $seen, $config['delete_behavior'] );
+		}
 
 		$this->logger->log(
 			'success',
