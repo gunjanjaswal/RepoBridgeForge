@@ -9,6 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 Nothing yet. Planned work is tracked on the [roadmap](README.md#roadmap).
 
+## [0.3.3] - 2026-12-28
+
+### Fixed
+
+- With the Trash option on, an incomplete or unreadable file list from GitHub no longer sends synced posts to the trash.
+- Backslashes in your Markdown, such as Windows paths and code, are kept.
+- Two spaces at the end of a line now make a line break.
+
 ## [0.3.2] - 2026-12-10
 
 ### Fixed

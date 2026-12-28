@@ -5,7 +5,7 @@ Tags: github, markdown, sync, content, deployment
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.3.2
+Stable tag: 0.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -105,6 +105,11 @@ Source code and issues live on GitHub at https://github.com/gunjanjaswal/RepoBri
 
 == Changelog ==
 
+= 0.3.3 =
+* Fix: with the Trash option on, an incomplete or unreadable file list from GitHub no longer sends synced posts to the trash.
+* Fix: backslashes in your Markdown, such as Windows paths and code, are kept.
+* Fix: two spaces at the end of a line now make a line break.
+
 = 0.3.2 =
 * Moved the "Tested up to" value out of the main plugin file. It now lives only in readme.txt, as WordPress.org requires. No feature changes.
 
@@ -132,6 +137,9 @@ Source code and issues live on GitHub at https://github.com/gunjanjaswal/RepoBri
 * First release: one-directional pull from GitHub, Markdown with YAML front matter, manual and scheduled sync, per-file change detection, connection test, and an activity log.
 
 == Upgrade Notice ==
+
+= 0.3.3 =
+Stops synced posts being trashed when GitHub sends an incomplete file list.
 
 = 0.3.2 =
 Housekeeping release with no feature changes.
